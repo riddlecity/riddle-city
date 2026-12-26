@@ -56,10 +56,10 @@ export default function Home() {
       {/* Full-bleed banner on mobile, rounded on larger screens */}
       <div className="w-full mb-12">
         <Image
-          src="/og-image1200x800.png"
+          src="/og-image.png"
           alt="Riddle City - Outdoor Puzzle Adventures"
-          width={1200}
-          height={800}
+          width={1731}
+          height={909}
           className="w-full sm:rounded-2xl shadow-2xl"
           priority
         />
