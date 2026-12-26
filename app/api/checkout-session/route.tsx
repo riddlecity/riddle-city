@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { v4 as uuidv4 } from "uuid";
+import { sendInviteEmails } from "@/lib/inviteEmails";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 
@@ -174,13 +175,22 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Failed to assign group leader" }, { status: 500 });
       }
 
-      return NextResponse.json({
-        adminTest: true,
+      const directUrl = `/api/admin-start?groupId=${testGroupId}&userId=${userId}&teamName=${encodeURIComponent(displayTeamName)}&location=${location}&mode=${mode}&firstRiddleId=${track.start_riddle_id}`;
+
+      // Free bookings may only email authorised testers, so they can't be used to spam
+      const recipients: string[] = allEmails.filter((email: string) => authorizedTestEmails.includes(email));
+      await sendInviteEmails({
         groupId: testGroupId,
-        userId,
         teamName: displayTeamName,
-        directUrl: `/api/admin-start?groupId=${testGroupId}&userId=${userId}&teamName=${encodeURIComponent(displayTeamName)}&location=${location}&mode=${mode}&firstRiddleId=${track.start_riddle_id}`,
-      });
+        location,
+        mode,
+        players,
+        startLink: `${process.env.NEXT_PUBLIC_BASE_URL}${directUrl}`,
+        leaderEmail: recipients[0],
+        memberEmails: recipients.slice(1),
+      }).catch((error) => console.error("❌ TESTING: Email sending failed:", error));
+
+      return NextResponse.json({ adminTest: true, groupId: testGroupId, userId, teamName: displayTeamName, directUrl });
     }
 
     const groupData = {

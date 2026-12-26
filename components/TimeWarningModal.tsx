@@ -12,6 +12,7 @@ interface TimeWarningModalProps {
     closingSoonDetails: Array<{ riddleNumber: string; closingTime: string; hoursLeft?: number }>;
     closedDetails: Array<{ riddleNumber: string; hoursUntilOpen?: number; opensAt?: string; closedToday?: boolean }>;
     openingSoonDetails: Array<{ riddleNumber: string; opensAt: string; hoursUntilOpen?: number }>;
+    schedule?: Array<{ riddleNumber: string; hours: string }>;
   };
 }
 
@@ -59,6 +60,7 @@ export default function TimeWarningModal({
   };
 
   const styles = getSeverityStyles();
+  const hasIssues = warning.closedCount + warning.closingSoonCount + warning.openingSoonCount > 0;
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
@@ -66,7 +68,7 @@ export default function TimeWarningModal({
         <div className="text-center mb-4">
           <div className="text-4xl mb-2 animate-pulse">{styles.icon}</div>
           <h3 className={`text-xl font-bold ${styles.heading} mb-3 tracking-tight`}>
-            Location Hours Notice
+            {hasIssues ? 'Location Hours Notice' : "Today's Opening Times"}
           </h3>
           <p className={`text-base ${styles.textColor} leading-relaxed font-medium`}>
             {warning.message}
@@ -162,6 +164,17 @@ export default function TimeWarningModal({
           </div>
         )}
 
+        {!!warning.schedule?.length && (
+          <ul className="bg-black/30 rounded-xl px-4 py-2 mb-4 border border-white/10 text-sm divide-y divide-white/10">
+            {warning.schedule.map((item) => (
+              <li key={item.riddleNumber} className="flex justify-between gap-3 py-1.5">
+                <span className="text-white/70">Riddle {item.riddleNumber}</span>
+                <span className="text-white font-medium">{item.hours}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="flex gap-3">
           <button
             onClick={onClose}
@@ -173,7 +186,7 @@ export default function TimeWarningModal({
             onClick={onContinue}
             className={`flex-1 ${styles.buttonContinue} text-white font-bold py-3 px-4 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl`}
           >
-            Continue Anyway
+            {hasIssues ? 'Continue Anyway' : 'Continue'}
           </button>
         </div>
       </div>
