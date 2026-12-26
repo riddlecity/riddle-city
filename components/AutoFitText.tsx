@@ -19,8 +19,8 @@ export default function AutoFitText({ text, className, style }: AutoFitTextProps
           className="font-bold text-white drop-shadow-lg"
           style={{
             textWrap: "balance",
-            fontSize: `clamp(0.84rem, ${fitSize}cqw, 1.25rem)`,
-            lineHeight: 1.75,
+            fontSize: `clamp(0.84rem, min(${fitSize}cqw, 2.4dvh), 1.25rem)`, // dvh keeps short screens from scrolling
+            lineHeight: 1.55,
             ...style,
           }}
         >

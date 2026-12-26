@@ -23,17 +23,13 @@ export default function RealTimeRiddleSync({ groupId }: RealTimeRiddleSyncProps)
     try {
       console.log('🔄 BACKUP SYNC: Checking group status...');
       
-      const supabase = createClient();
-      const { data: group, error } = await supabase
-        .from('groups')
-        .select('current_riddle_id, finished, completed_at')
-        .eq('id', groupId)
-        .single() as { data: Pick<Group, 'current_riddle_id' | 'finished'> & { completed_at?: string } | null, error: any };
-
-      if (error || !group) {
-        console.log('🔄 BACKUP SYNC: Could not fetch group data', error);
+      const response = await fetch('/api/group-status', { cache: 'no-store' });
+      if (!response.ok) {
+        console.log('🔄 BACKUP SYNC: Could not fetch group data', response.status);
         return;
       }
+      const group: Pick<Group, 'current_riddle_id' | 'finished'> & { groupId: string } = await response.json();
+      if (group.groupId !== groupId) return;
 
       const currentUrlId = window.location.pathname.split("/").pop();
       
@@ -67,7 +63,7 @@ export default function RealTimeRiddleSync({ groupId }: RealTimeRiddleSyncProps)
     }
   };
 
-  // Shared handler for both the postgres_changes and broadcast paths - redirects
+  // Shared redirect handler for realtime and polling
   // this device to the new riddle (or completion page) the moment we learn the
   // group has moved on.
   const handleRiddleChange = (newRiddleId?: string, isFinished?: boolean) => {
@@ -127,33 +123,10 @@ export default function RealTimeRiddleSync({ groupId }: RealTimeRiddleSyncProps)
           }
         })
         .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'groups',
-            filter: `id=eq.${groupId}`,
-          },
-          (payload) => {
-            console.log("=== REALTIME UPDATE RECEIVED (postgres_changes) ===");
-            console.log("Full payload:", payload);
-
-            const newRiddleId = payload.new?.current_riddle_id;
-            const isFinished = payload.new?.finished;
-
-            handleRiddleChange(newRiddleId, isFinished);
-          }
-        )
-        .on(
           'broadcast',
           { event: 'riddle_update' },
           (message) => {
-            // 🚀 Low-latency path: every riddle-advancing API route (answer
-            // submission, QR scan, skip, go-back) broadcasts this event
-            // directly over the websocket the instant it updates the group,
-            // so we don't have to wait on postgres_changes replication (which
-            // requires the `groups` table to be added to the Supabase
-            // realtime publication) or the slower polling fallback below.
+            // Every riddle-advancing API route sends this the moment it updates the group
             console.log("=== REALTIME UPDATE RECEIVED (broadcast) ===");
             console.log("Full payload:", message);
 
@@ -253,14 +226,14 @@ export default function RealTimeRiddleSync({ groupId }: RealTimeRiddleSyncProps)
     backupIntervalRef.current = setInterval(() => {
       const timeSinceLastCheck = Date.now() - lastSyncCheck.current.getTime();
       
-      // Only run backup sync if real-time hasn't updated recently (reduced to 10s)
-      if (timeSinceLastCheck > 10000) { // 10 seconds (was 25)
-        console.log('🔄 Running backup sync check (real-time silent for >10s)...');
+      // Only poll if realtime has been quiet; printed-QR scans don't broadcast
+      if (timeSinceLastCheck > 4000) {
+        console.log('🔄 Running backup sync check...');
         performBackupSync();
       } else {
         console.log(`🔄 Skipping backup sync (real-time active ${Math.round(timeSinceLastCheck/1000)}s ago)`);
       }
-    }, 10000); // Every 10 seconds (was 30)
+    }, 5000);
 
     // Run initial backup sync after 2 seconds (was 5)
     setTimeout(() => {

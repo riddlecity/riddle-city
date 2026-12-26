@@ -18,6 +18,9 @@ export async function GET(req: Request) {
 
     // Pull session to get the metadata we stored in checkout
     const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.payment_status !== "paid") {
+      return NextResponse.json({ error: "Payment not completed" }, { status: 403 });
+    }
     const md = session.metadata || {};
     
     const groupId = md.group_id;

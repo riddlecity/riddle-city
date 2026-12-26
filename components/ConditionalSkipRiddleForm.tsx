@@ -215,25 +215,20 @@ export default function ConditionalSkipRiddleForm({ groupId, isLeader, riddleId,
     }
   };
 
-  const skipActionText = isFinalRiddle ? 'Skip to complete' : 'Skip to next riddle';
-  const skipSubtitle = isEmergencySkip && !isLeader ? 'Location unavailable?' : 'QR missing? Not working?';
+  const skipActionText = isFinalRiddle ? 'Skip to finish' : 'Skip riddle';
+  const skipSubtitle = isEmergencySkip && !isLeader ? 'Venue closed?' : 'QR not working?';
 
   return (
     <>
       <button
         onClick={() => setShowConfirm(true)}
         disabled={isSkipping}
-        className="text-white text-left hover:text-white/80 active:scale-95 transition-all duration-200 min-h-[48px] px-3 py-2 rounded-lg hover:bg-white/10"
+        className="text-white text-right whitespace-nowrap hover:text-white/80 active:scale-95 transition-all duration-200 min-h-[48px] px-2 py-1 rounded-lg hover:bg-white/10"
       >
         <div className="text-xs sm:text-xs text-white/60 mb-0.5">{skipSubtitle}</div>
         <div className="text-sm sm:text-base font-medium">
           {isSkipping ? 'Skipping...' : skipActionText}
         </div>
-        {isEmergencySkip && !isLeader && (
-          <div className="text-xs text-white/40 mt-0.5">
-            (Emergency skip available)
-          </div>
-        )}
       </button>
 
       {skipError && (

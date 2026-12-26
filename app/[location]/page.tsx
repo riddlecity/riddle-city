@@ -4,9 +4,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useLocationHours } from "../../hooks/useLocationHours";
-// TODO: Re-implement with new database system
-// import { getOverallTimeWarning } from "../../lib/timeWarnings";
+import BankHolidayNote from "../../components/BankHolidayNote";
 import TimeWarningModal from "../../components/TimeWarningModal";
 
 interface Props {
@@ -45,32 +43,7 @@ export default function LocationPage({ params }: Props) {
     closedDetails: Array<{ riddleNumber: string; hoursUntilOpen?: number; opensAt?: string; closedToday?: boolean }>;
     openingSoonDetails: Array<{ riddleNumber: string; opensAt: string; hoursUntilOpen?: number }>;
   } | null>(null);
-  const [loadTimeout, setLoadTimeout] = useState(false);
-
-  // DEBUG: Log when component mounts
-  useEffect(() => {
-    console.log('🔍 [CLIENT] LocationPage component mounted for location:', locationSlug);
-  }, [locationSlug]);
-
-  // Load location hours for time warnings - we'll check per track when user clicks
-  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
-  const { locations, loading: locationsLoading } = useLocationHours(selectedTrackId || '');
-
-  // TIMEOUT: If data takes longer than 10 seconds, allow user to proceed anyway
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (locationsLoading) {
-        setLoadTimeout(true);
-      }
-    }, 10000); // 10 second timeout
-
-    return () => clearTimeout(timer);
-  }, [locationsLoading]);
-
-  // PRELOAD: Start loading both tracks immediately for faster response
-  useEffect(() => {
-    // Preload location hours data for faster selection
-  }, [locationsLoading, locations.length]);
+  const [checkingTrackId, setCheckingTrackId] = useState<string | null>(null);
 
   // OPTIMIZATION: Load track metadata immediately alongside location hours
   useEffect(() => {
@@ -112,44 +85,26 @@ export default function LocationPage({ params }: Props) {
   }, [locationSlug]);
 
   const handleModeSelect = async (trackId: string, mode: string) => {
-    console.log("🎯 Mode selected:", mode, "trackId:", trackId);
-    
-    // Set the selected track ID for location hours hook
-    setSelectedTrackId(trackId);
+    if (checkingTrackId) return;
+    setCheckingTrackId(trackId);
 
-    const isLoading = trackMetadataLoading || locationsLoading;
-
-    // PREVENT PROCEEDING IF STILL LOADING DATA (unless timeout occurred)
-    if (isLoading && !loadTimeout) {
-      return; // Don't proceed until data is loaded or timeout
-    }
-
-    // Check time warnings before proceeding (skip if timeout occurred)
-    if (!loadTimeout) {
-      try {
-        if (!trackId) {
-          console.warn('No track ID available, skipping time warning check');
-        } else {
-          const response = await fetch(`/api/track-warnings?trackId=${trackId}`);
-        
-          if (response.ok) {
-            const timeWarning = await response.json();
-            
-            if (timeWarning.shouldWarn) {
-              setSelectedMode(mode);
-              setTimeWarningData(timeWarning);
-              setShowTimeWarning(true);
-              return; // Stop here and show warning modal
-            }
-          }
+    try {
+      const response = await fetch(`/api/track-warnings?trackId=${trackId}`);
+      if (response.ok) {
+        const timeWarning = await response.json();
+        if (timeWarning.shouldWarn) {
+          setSelectedMode(mode);
+          setTimeWarningData(timeWarning);
+          setShowTimeWarning(true);
+          setCheckingTrackId(null);
+          return;
         }
-      } catch (error) {
-        console.error('Error checking time warnings:', error);
-        // Continue anyway if API fails
       }
+    } catch (error) {
+      console.error('Error checking time warnings:', error);
     }
 
-    // Proceed to adventure setup page - mode now directly matches URL
+    // Stays in the checking state while the next page loads
     router.push(`/${resolvedParams.location}/${mode}`);
   };
 
@@ -223,6 +178,8 @@ export default function LocationPage({ params }: Props) {
         )}
         <p className="text-sm text-white/60 mb-12">📍 Head to your start point before you begin!</p>
 
+        <BankHolidayNote />
+
         <div className="w-full max-w-md mx-auto space-y-6">
           {/* Dynamic Track Display */}
           {tracks.length === 0 && !trackMetadataLoading && (
@@ -267,8 +224,6 @@ export default function LocationPage({ params }: Props) {
                   <div className="flex-1">
                     <div className="text-lg font-bold flex items-center gap-2 mb-2">
                       {track.name || (track.mode === 'date' ? '💘 Date Day Adventure' : '🍻 Pub Crawl Adventure')}
-                      {trackMetadataLoading && !loadTimeout && <span className="text-sm">⏳</span>}
-                      {loadTimeout && <span className="text-sm">⚡</span>}
                     </div>
                     {track.riddle_count > 0 && !trackMetadataLoading && (
                       <div className={`${badgeColor} text-white px-3 py-1 rounded-full text-sm font-bold inline-block`}>
@@ -292,6 +247,13 @@ export default function LocationPage({ params }: Props) {
                   </div>
                 </div>
                 
+                {checkingTrackId === track.id && (
+                  <div role="status" className="flex items-center gap-2 text-sm font-semibold mb-2">
+                    <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                    Checking opening times…
+                  </div>
+                )}
+
                 {/* Description */}
                 <div className={`text-sm font-normal ${textAccent}`}>
                   {hasStartLabel ? description : 'Coming soon to this location'}

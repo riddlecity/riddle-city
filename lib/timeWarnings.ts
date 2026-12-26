@@ -4,26 +4,6 @@
 import { createClient } from './supabase/server';
 import { isTodayBankHoliday } from './bankHolidays';
 
-// Cache interface for opening hours
-interface CachedOpeningHours {
-  riddleId: string;
-  openingHours: DatabaseOpeningHours;
-  locationId: string;
-  cachedAt: number;
-}
-
-// In-memory cache for opening hours (1 hour TTL)
-const openingHoursCache = new Map<string, CachedOpeningHours>();
-const CACHE_TTL = 60 * 60 * 1000; // 1 hour in milliseconds
-
-// Cache for track riddles (1 hour TTL)
-interface CachedTrackRiddles {
-  trackId: string;
-  riddles: Array<{ id: string; location_id: string; opening_hours: DatabaseOpeningHours; order_index: number }>;
-  cachedAt: number;
-}
-const trackRiddlesCache = new Map<string, CachedTrackRiddles>();
-
 export interface TimeWarning {
   type: 'closed' | 'closing_soon' | 'open' | 'bank_holiday';
   message: string;
@@ -184,62 +164,22 @@ function formatTime(time24: string): string {
   return `${hour12}:${minute.toString().padStart(2, '0')}${period}`;
 }
 
-// Helper function to get riddle opening hours with caching
-async function getRiddleOpeningHours(riddleId: string): Promise<{ openingHours: DatabaseOpeningHours; locationId: string } | null> {
-  // Check cache first
-  const cached = openingHoursCache.get(riddleId);
-  const now = Date.now();
-  
-  if (cached && (now - cached.cachedAt) < CACHE_TTL) {
-    // Cache hit and still valid
-    return {
-      openingHours: cached.openingHours,
-      locationId: cached.locationId
-    };
-  }
-  
-  // Cache miss or expired - fetch from database
-  try {
-    const supabase = await createClient();
-    const { data: riddleData, error } = await supabase
-      .from('riddles')
-      .select('opening_hours, location_id')
-      .eq('id', riddleId)
-      .single();
+// Read on every request so edits made in Supabase show up straight away
+async function getRiddleOpeningHours(riddleId: string): Promise<DatabaseOpeningHours | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('riddles')
+    .select('opening_hours')
+    .eq('id', riddleId)
+    .single();
 
-    if (error || !riddleData) {
-      return null;
-    }
-
-    // Store in cache
-    openingHoursCache.set(riddleId, {
-      riddleId,
-      openingHours: riddleData.opening_hours as DatabaseOpeningHours,
-      locationId: riddleData.location_id,
-      cachedAt: now
-    });
-
-    return {
-      openingHours: riddleData.opening_hours as DatabaseOpeningHours,
-      locationId: riddleData.location_id
-    };
-  } catch (error) {
-    console.error('Error fetching riddle opening hours:', error);
-    return null;
-  }
+  return error || !data ? null : (data.opening_hours as DatabaseOpeningHours | null);
 }
 
 // Main function to check location hours and generate warnings
 export async function checkLocationHours(riddleId: string): Promise<TimeWarning | null> {
   try {
-    // Get opening hours from cache or database
-    const riddleData = await getRiddleOpeningHours(riddleId);
-
-    if (!riddleData) {
-      return null; // No riddle data available
-    }
-
-    const hours = riddleData.openingHours;
+    const hours = await getRiddleOpeningHours(riddleId);
     // Don't use location name in warnings - use generic "this location" to avoid spoiling the riddle
     const actualLocationName = 'this location';
 
@@ -255,6 +195,8 @@ export async function checkLocationHours(riddleId: string): Promise<TimeWarning 
 
     if (open) {
       const hoursLeft = hoursUntilClose(hours, ukTime);
+      const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+      const closingTime = formatTime(hours[dayNames[ukTime.getDay()]]!.close);
       
       if (hoursLeft !== null && hoursLeft <= 1) {
         // Closing soon
@@ -264,6 +206,7 @@ export async function checkLocationHours(riddleId: string): Promise<TimeWarning 
           message: `⏰ This location closes in ${minutes} minutes`,
           severity: 'high',
           location: actualLocationName,
+          closingTime,
           hoursUntilClose: hoursLeft,
           isBankHoliday
         };
@@ -274,6 +217,7 @@ export async function checkLocationHours(riddleId: string): Promise<TimeWarning 
           message: `⏰ This location closes in ${Math.round(hoursLeft)} hours`,
           severity: 'medium',
           location: actualLocationName,
+          closingTime,
           hoursUntilClose: hoursLeft,
           isBankHoliday
         };
@@ -285,6 +229,7 @@ export async function checkLocationHours(riddleId: string): Promise<TimeWarning 
         message: `✅ This location is currently open`,
         severity: 'low',
         location: actualLocationName,
+        closingTime,
         isBankHoliday
       };
     } else {
@@ -321,42 +266,15 @@ export async function checkLocationHours(riddleId: string): Promise<TimeWarning 
   }
 }
 
-// Helper function to get track riddles with caching
-async function getTrackRiddles(trackId: string): Promise<Array<{ id: string; location_id: string; opening_hours: DatabaseOpeningHours; order_index: number }> | null> {
-  // Check cache first
-  const cached = trackRiddlesCache.get(trackId);
-  const now = Date.now();
-  
-  if (cached && (now - cached.cachedAt) < CACHE_TTL) {
-    // Cache hit and still valid
-    return cached.riddles;
-  }
-  
-  // Cache miss or expired - fetch from database
-  try {
-    const supabase = await createClient();
-    const { data: riddles, error } = await supabase
-      .from('riddles')
-      .select('id, location_id, opening_hours, order_index')
-      .eq('track_id', trackId)
-      .order('order_index');
+async function getTrackRiddles(trackId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('riddles')
+    .select('id, opening_hours, order_index')
+    .eq('track_id', trackId)
+    .order('order_index');
 
-    if (error || !riddles) {
-      return null;
-    }
-
-    // Store in cache
-    trackRiddlesCache.set(trackId, {
-      trackId,
-      riddles: riddles as Array<{ id: string; location_id: string; opening_hours: DatabaseOpeningHours; order_index: number }>,
-      cachedAt: now
-    });
-
-    return riddles as Array<{ id: string; location_id: string; opening_hours: DatabaseOpeningHours; order_index: number }>;
-  } catch (error) {
-    console.error('Error fetching track riddles:', error);
-    return null;
-  }
+  return error ? null : data;
 }
 
 // Check multiple riddles and return overall warning status for payment page
@@ -381,13 +299,13 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
 
     if (!riddles) {
       return {
-        shouldWarn: bankHoliday,
+        shouldWarn: false,
         closedCount: 0,
         closingSoonCount: 0,
         openingSoonCount: 0,
         isBankHoliday: bankHoliday,
-        message: bankHoliday ? '🏦 It\'s a UK bank holiday - opening times may vary' : '',
-        severity: bankHoliday ? 'medium' : 'low',
+        message: '',
+        severity: 'low',
         closingSoonDetails: [],
         closedDetails: [],
         openingSoonDetails: []
@@ -444,15 +362,12 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
     const closingSoonCount = warnings.filter(w => w.type === 'closing_soon').length;
     const openingSoonCount = openingSoonDetails.length;
     
-    // Return warning if there are issues OR if it's a bank holiday
-    if (closedCount > 0 || closingSoonCount > 0 || openingSoonCount > 0 || bankHoliday) {
+    // A bank holiday alone only gets a note on the page, not a pop-up
+    if (closedCount > 0 || closingSoonCount > 0 || openingSoonCount > 0) {
       let message = '';
       let severity: 'high' | 'medium' | 'low' = 'low';
       
-      if (bankHoliday && (closedCount > 0 || closingSoonCount > 0)) {
-        message = `🏦 Bank holiday + ${closedCount + closingSoonCount} location${closedCount + closingSoonCount > 1 ? 's' : ''} may be affected`;
-        severity = 'high';
-      } else if (closedCount > 0 && closingSoonCount > 0) {
+      if (closedCount > 0 && closingSoonCount > 0) {
         message = `${closedCount} location${closedCount > 1 ? 's' : ''} currently closed and ${closingSoonCount} closing soon`;
         severity = 'high';
       } else if (closedCount > 0) {
@@ -463,9 +378,6 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
         severity = 'medium';
       } else if (openingSoonCount > 0) {
         message = `${openingSoonCount} location${openingSoonCount > 1 ? 's' : ''} opening soon`;
-        severity = 'medium';
-      } else if (bankHoliday) {
-        message = '🏦 It\'s a UK bank holiday - opening times may vary';
         severity = 'medium';
       }
 
@@ -488,7 +400,7 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
       closedCount: 0,
       closingSoonCount: 0,
       openingSoonCount: 0,
-      isBankHoliday: false,
+      isBankHoliday: bankHoliday,
       message: '',
       severity: 'low',
       closingSoonDetails: [],

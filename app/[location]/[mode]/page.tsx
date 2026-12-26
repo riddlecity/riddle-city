@@ -3,7 +3,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useLocationHours } from "../../../hooks/useLocationHours";
+import BankHolidayNote from "../../../components/BankHolidayNote";
 // TODO: Re-implement with new database system
 // import { getOverallTimeWarning } from "../../../lib/timeWarnings";
 import TimeWarningModal from "../../../components/TimeWarningModal";
@@ -31,7 +31,6 @@ export default function PreferencesPage() {
   const [teamName, setTeamName] = useState("");
   const [emails, setEmails] = useState<string[]>(["", ""]);
   const [loading, setLoading] = useState(false);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [showEmails, setShowEmails] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [isAdminMode, setIsAdminMode] = useState(false);
@@ -49,14 +48,7 @@ export default function PreferencesPage() {
     openingSoonDetails: Array<{ riddleNumber: string; opensAt: string; hoursUntilOpen?: number }>;
   } | null>(null);
   
-  // Load location hours for time warnings
-  const { locations, loading: locationsLoading } = useLocationHours(trackId);
   const clearTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Debug: Log locations data
-  useEffect(() => {
-    console.log('🔍 Debug locations:', { trackId, locations, locationsLoading });
-  }, [trackId, locations, locationsLoading]);
 
   // Function to get friendly mode display name
   const getModeDisplayName = (mode: string): string => {
@@ -182,14 +174,7 @@ export default function PreferencesPage() {
       console.log('🔧 Admin mode detected');
     }
 
-    // Check if we're returning from successful payment
-    const sessionId = searchParams?.get('session_id');
-    const success = searchParams?.get('success');
-
-    if (sessionId && success === 'true') {
-      handlePaymentSuccess(sessionId);
-    }
-  }, [searchParams]);
+    }, [searchParams]);
 
   // Cleanup timeout on unmount to prevent memory leaks
   useEffect(() => {
@@ -200,60 +185,6 @@ export default function PreferencesPage() {
     };
   }, []);
 
-  const handlePaymentSuccess = async (_sessionId: string) => {
-    setIsProcessingPayment(true);
-    try {
-      // Create the group after successful payment
-      const createGroupRes = await fetch("/api/create-group", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          track_id: `${mode}_${location}`, // e.g., "date_barnsley"
-          player_limit: players,
-          team_name: teamName.trim() // Include team name
-        }),
-      });
-
-      if (!createGroupRes.ok) {
-        throw new Error("Failed to create group");
-      }
-
-      const { groupId, userId, success } = await createGroupRes.json();
-      
-      if (!success || !groupId || !userId) {
-        throw new Error("Invalid response from create-group");
-      }
-
-      // Set cookies manually (since we're on client side)
-      const expires = new Date(Date.now() + 86400000); // 1 day
-      document.cookie = `group_id=${groupId}; path=/; expires=${expires.toUTCString()}; SameSite=Lax`;
-      document.cookie = `user_id=${userId}; path=/; expires=${expires.toUTCString()}; SameSite=Lax`;
-
-      console.log("✅ Group created successfully:", { groupId, userId });
-
-      // Get the starting riddle
-      const groupRes = await fetch(`/api/groups/${groupId}`);
-      if (groupRes.ok) {
-        const groupData = await groupRes.json();
-        if (groupData.current_riddle_id) {
-          // Redirect to the first riddle
-          router.push(`/riddle/${groupData.current_riddle_id}`);
-          return;
-        }
-      }
-
-      // Fallback: redirect to a default riddle or error page
-      console.error("Could not get starting riddle");
-      alert("Group created but couldn't get starting riddle. Please try again.");
-      
-    } catch (error) {
-      console.error("❌ Payment success handling error:", error);
-      alert("Payment succeeded but group creation failed. Please contact support.");
-    } finally {
-      setIsProcessingPayment(false);
-    }
-  };
-
   const handleStart = async () => {
     // Validate team name
     if (!teamName.trim()) {
@@ -261,13 +192,8 @@ export default function PreferencesPage() {
       return;
     }
 
-    console.log('🔍 Debug handleStart:', { 
-      locationsLoading, 
-      locationsCount: locations.length,
-      locations: locations.map(loc => ({ name: loc.name, hasHours: !!loc.opening_hours }))
-    });
-
     // Check time warnings before proceeding
+    setLoading(true);
     try {
       const response = await fetch(`/api/track-warnings?trackId=${trackId}`);
       
@@ -279,6 +205,7 @@ export default function PreferencesPage() {
           console.log('🔍 Showing time warning modal');
           setTimeWarningData(timeWarning);
           setShowTimeWarning(true);
+          setLoading(false);
           return; // Stop here and show warning modal
         }
       }
@@ -400,19 +327,6 @@ export default function PreferencesPage() {
     return normalizedEmails.length !== new Set(normalizedEmails).size;
   };
 
-  // Show processing state when handling payment success
-  if (isProcessingPayment) {
-    return (
-      <main className="min-h-screen bg-neutral-900 text-white flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold mb-6">Payment Successful!</h1>
-          <p className="text-lg mb-4">Creating your adventure...</p>
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto"></div>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center px-3 py-8 relative">
       {/* Logo in top-left with homepage link */}
@@ -456,6 +370,8 @@ export default function PreferencesPage() {
         </h1>
       </div>
       
+      <BankHolidayNote />
+
       <div className="w-full max-w-lg space-y-4">
         {/* Number of players with friendly messaging - Side by side layout */}
         <div className="bg-white/5 border border-white/10 rounded-xl p-4">

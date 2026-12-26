@@ -109,7 +109,6 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
       // No more skip penalties - just show actual time
       
       return {
-        id: entry.id,
         team_name: entry.team_name || 'Unknown Team',
         time: formatTime(actualTimeMs),
         totalTimeMs: actualTimeMs,
@@ -122,7 +121,6 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
       };
     } else {
       return {
-        id: entry.id,
         team_name: entry.team_name || 'Unknown Team',
         time: 'In Progress',
         totalTimeMs: Infinity,
@@ -251,7 +249,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                 
                 return (
                   <div
-                    key={entry.id}
+                    key={index}
                     className={`flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-lg transition-all ${
                       position === 1 
                         ? 'bg-gradient-to-r from-yellow-600/20 to-yellow-500/20 border border-yellow-500/30' 
@@ -335,7 +333,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                 
                 return (
                   <div
-                    key={entry.id}
+                    key={index}
                     className="flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-lg transition-all bg-blue-900/20 border border-blue-500/20 hover:bg-blue-900/30"
                   >
                     {/* Position */}
@@ -393,7 +391,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                 
                 return (
                   <div
-                    key={entry.id}
+                    key={index}
                     className="flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-lg transition-all bg-purple-900/20 border border-purple-500/20 hover:bg-purple-900/30"
                   >
                     {/* Position */}
@@ -443,10 +441,10 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                 ⏳ In Progress
               </h3>
               <div className="w-full max-w-3xl mx-auto space-y-2 md:space-y-3">
-              {unfinishedEntries.map((entry) => {
+              {unfinishedEntries.map((entry, index) => {
                 return (
                   <div
-                    key={entry.id}
+                    key={index}
                     className="flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-lg transition-all bg-gray-800/50 border border-gray-600/30"
                   >
                     {/* Icon */}

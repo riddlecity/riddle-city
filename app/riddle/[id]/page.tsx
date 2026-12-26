@@ -191,11 +191,15 @@ export default async function RiddlePage({ params }: Props) {
   // Anti-cheat: Check if user should be on this riddle
   const { data: group } = await supabase
     .from("groups")
-    .select("current_riddle_id")
+    .select("current_riddle_id, paid")
     .eq("id", groupId)
     .single();
 
-  if (group && group.current_riddle_id !== id) {
+  if (!group?.paid) {
+    return <UnauthorizedPage />;
+  }
+
+  if (group.current_riddle_id !== id) {
     redirect(`/riddle/${group.current_riddle_id}`);
   }
 
@@ -301,14 +305,13 @@ export default async function RiddlePage({ params }: Props) {
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-2 z-10 py-2">
         <div className="w-full min-w-0 max-w-4xl mx-auto my-auto text-center">
           {/* Time Warning for this riddle's location */}
-          <RiddleTimeWarning riddleId={id} trackId={track_id} />
+          <RiddleTimeWarning riddleId={id} />
 
           {/* Show start location if previous riddle was skipped */}
           {showStartLocation && start_location && (
-            <div className="mb-4 p-3 bg-blue-900/30 border border-blue-500/30 rounded-lg">
-              <p className="text-blue-200 text-sm mb-1">📍 Start from:</p>
-              <p className="text-white font-semibold">{start_location}</p>
-            </div>
+            <p className="mb-2 text-xs text-blue-200">
+              📍 Start from: <span className="text-white font-semibold">{start_location}</span>
+            </p>
           )}
 
           {/* Alternative Riddle Toggle if available */}
@@ -321,14 +324,14 @@ export default async function RiddlePage({ params }: Props) {
           ) : (
             <AutoFitText
               text={riddle_text}
-              className="mb-4"
+              className="mb-2"
               style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 4px 24px rgba(0,0,0,0.4)' }}
             />
           )}
 
           {/* Manual Answer Form */}
           {has_manual_answer && groupId && (
-            <div className="mt-6">
+            <div className="mt-4">
               <ManualAnswerForm
                 riddleId={id}
                 groupId={groupId}
@@ -339,14 +342,14 @@ export default async function RiddlePage({ params }: Props) {
 
           {/* Scan QR Button for non-manual answer riddles */}
           {!has_manual_answer && groupId && (
-            <div className="mt-6">
+            <div className="mt-3">
               <ScanQRButton />
             </div>
           )}
 
           {/* Hint section */}
           {qr_hint && (
-            <div className="mt-3">
+            <div>
               <details className="group">
                 <summary className="cursor-pointer text-white/60 hover:text-white/80 text-sm font-medium px-4 py-3 inline-block min-h-[44px]">
                   💡 Need a hint?
@@ -360,35 +363,36 @@ export default async function RiddlePage({ params }: Props) {
         </div>
       </div>
 
-      {/* Photo Capture (take a selfie) - Only for Leaders - Fixed Bottom Right */}
-      {groupId && isLeader && (
-        <PhotoCapture 
-          riddleId={id}
-          groupId={groupId}
-        />
-      )}
-
-      {/* Bottom section - copy link and skip, both stacked bottom-left so the
-          bottom-right stays free for the selfie button above and avoids
-          accidental taps between the two actions */}
+      {/* One bottom row: invite, selfie, skip */}
       <div
-        className="relative z-10 px-4 py-2 flex-shrink-0 flex flex-col items-start gap-1 bg-gradient-to-t from-black/30 to-transparent"
-        style={{ paddingBottom: "max(env(safe-area-inset-bottom, 12px), 0.75rem)" }}
+        className="relative z-10 w-full max-w-4xl mx-auto px-1 py-1 flex-shrink-0 flex items-center justify-between gap-2"
+        style={{ paddingBottom: "max(env(safe-area-inset-bottom, 8px), 0.5rem)" }}
       >
         {/* Copy Link */}
         {groupId && isLeader && !isLastRiddle && (
           <ShareLink groupId={groupId} />
         )}
 
+        {/* Selfie - leader only */}
+        {groupId && isLeader && (
+          <PhotoCapture
+            key={id}
+            riddleId={id}
+            groupId={groupId}
+          />
+        )}
+
         {/* Skip button - leader only */}
         {groupId && userId && (
-          <ConditionalSkipRiddleForm 
-            groupId={groupId} 
-            isLeader={isLeader} 
-            riddleId={id}
-            trackId={track_id}
-            isFinalRiddle={!next_riddle_id}
-          />
+          <div className="ml-auto flex flex-col items-end">
+            <ConditionalSkipRiddleForm 
+              groupId={groupId} 
+              isLeader={isLeader} 
+              riddleId={id}
+              trackId={track_id}
+              isFinalRiddle={!next_riddle_id}
+            />
+          </div>
         )}
       </div>
 

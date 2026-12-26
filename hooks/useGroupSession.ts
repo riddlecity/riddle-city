@@ -1,8 +1,6 @@
 // hooks/useGroupSession.ts
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
-import { Group } from '@/types/group'
 
 interface GroupSession {
   groupId: string
@@ -126,40 +124,16 @@ export function useGroupSession(autoRedirect: boolean = false) {
         console.log('🔍 USE GROUP SESSION: Active game data:', data)
         
         if (data.isActive && data.groupId) {
-          // Get additional group details from Supabase
-          const supabase = createClient()
-          const { data: groupData, error: groupError } = await supabase
-            .from('groups')
-            .select('team_name, track_id, current_riddle_id, game_started, finished, active, paid')
-            .eq('id', data.groupId)
-            .single() as { data: Pick<Group, 'team_name' | 'track_id' | 'current_riddle_id' | 'game_started' | 'finished' | 'active' | 'paid'> | null, error: any }
-
-          if (groupError) {
-            console.error('🔍 USE GROUP SESSION: Error fetching group details:', groupError)
-            setError('Failed to fetch game details')
-            setLoading(false)
-            return
-          }
-
-          if (!groupData) {
-            console.error('🔍 USE GROUP SESSION: No group data found')
-            setError('Group not found')
-            setLoading(false)
-            return
-          }
-
-          console.log('🔍 USE GROUP SESSION: Group details:', groupData)
-
           const session: GroupSession = {
             groupId: data.groupId,
             userId: userId,
-            trackId: String(groupData.track_id),
-            currentRiddleId: groupData.current_riddle_id || data.currentRiddleId,
-            gameStarted: Boolean(groupData.game_started), // Use only database value
-            finished: data.isFinished || groupData.finished,
-            active: Boolean(groupData.active),
-            paid: Boolean(groupData.paid),
-            teamName: teamName || String(groupData.team_name || 'Your Team'),
+            trackId: String(data.trackId),
+            currentRiddleId: data.currentRiddleId,
+            gameStarted: Boolean(data.gameStarted),
+            finished: Boolean(data.isFinished),
+            active: true,
+            paid: Boolean(data.isPaid),
+            teamName: teamName || String(data.teamName || 'Your Team'),
             isLeader: Boolean(data.isLeader), // Capture leadership status from API
             sessionId: data.sessionId || null // Store sessionId from database
           }
@@ -189,38 +163,27 @@ export function useGroupSession(autoRedirect: boolean = false) {
           
         } else if (data.isFinished) {
           // Handle finished games
-          const supabase = createClient()
-          const { data: groupData, error: groupError } = await supabase
-            .from('groups')
-            .select('team_name, track_id, current_riddle_id, game_started, finished, active, paid')
-            .eq('id', data.groupId)
-            .single() as { data: Pick<Group, 'team_name' | 'track_id' | 'current_riddle_id' | 'game_started' | 'finished' | 'active' | 'paid'> | null, error: any }
+          const session: GroupSession = {
+            groupId: data.groupId,
+            userId: userId,
+            trackId: String(data.trackId),
+            currentRiddleId: data.currentRiddleId,
+            gameStarted: Boolean(data.gameStarted),
+            finished: true,
+            active: false,
+            paid: Boolean(data.isPaid),
+            teamName: teamName || String(data.teamName || 'Your Team'),
+            isLeader: Boolean(data.isLeader), // Capture leadership status from API
+            sessionId: data.sessionId || null // Store sessionId from database
+          }
 
-          if (!groupError && groupData) {
-            const session: GroupSession = {
-              groupId: data.groupId,
-              userId: userId,
-              trackId: String(groupData.track_id),
-              currentRiddleId: groupData.current_riddle_id || data.currentRiddleId,
-              gameStarted: data.gameStarted || groupData.game_started,
-              finished: true,
-              active: false,
-              paid: Boolean(groupData.paid),
-              teamName: teamName || String(groupData.team_name || 'Your Team'),
-              isLeader: Boolean(data.isLeader), // Capture leadership status from API
-              sessionId: data.sessionId || null // Store sessionId from database
-            }
-            
-            setActiveSession(session)
+          setActiveSession(session)
 
-            // Auto-redirect to completion page if finished
-            if (autoRedirect && !hasRedirected) {
-              console.log('🔍 USE GROUP SESSION: Auto-redirecting to completion page')
-              setHasRedirected(true)
-              router.push(`/adventure-complete/${data.groupId}`)
-            }
-          } else {
-            setActiveSession(null)
+          // Auto-redirect to completion page if finished
+          if (autoRedirect && !hasRedirected) {
+            console.log('🔍 USE GROUP SESSION: Auto-redirecting to completion page')
+            setHasRedirected(true)
+            router.push(`/adventure-complete/${data.groupId}`)
           }
         } else {
           setActiveSession(null)

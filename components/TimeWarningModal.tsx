@@ -73,19 +73,8 @@ export default function TimeWarningModal({
           </p>
         </div>
 
-        {/* Bank Holiday Warning */}
         {warning.isBankHoliday && (
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 mb-4 border border-white/20">
-            <div className="flex items-start gap-3">
-              <div className="text-2xl">🏦</div>
-              <div className="flex-1">
-                <p className="text-white font-semibold mb-1">UK Bank Holiday</p>
-                <p className="text-white/80 text-sm leading-relaxed">
-                  Opening hours may differ significantly today. Some locations may be closed or have reduced hours.
-                </p>
-              </div>
-            </div>
-          </div>
+          <p className="text-center text-sm text-white/80 mb-4">🏦 Bank holiday today: opening times may differ</p>
         )}
 
         {/* Location Status Info */}

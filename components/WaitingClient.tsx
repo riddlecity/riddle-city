@@ -1,28 +1,7 @@
 // components/WaitingClient.tsx
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-
-// Type definitions
-interface DatabaseGroup {
-  id: string;
-  team_name: string;
-  game_started: boolean;
-  current_riddle_id: string | null;
-  finished: boolean;
-  active: boolean;
-  paid: boolean;
-  group_members?: Array<{ user_id: string }>;
-  player_limit: number;
-}
-
-interface RealtimePayload {
-  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
-  new: DatabaseGroup | null;
-  old: DatabaseGroup | null;
-  errors: null | Array<{ message: string }>;
-}
 
 interface Props {
   groupId: string;
@@ -40,7 +19,6 @@ export default function WaitingClient({
   playerLimit = 2
 }: Props) {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
   
   const [teamName, setTeamName] = useState<string>(initialTeamName);
   const [membersCount, setMembersCount] = useState<number>(initialMemberCount);
@@ -65,152 +43,43 @@ export default function WaitingClient({
 
   useEffect(() => {
     let cancelled = false;
-    
+
     const fetchGroup = async () => {
       try {
-        const { data: group, error } = await supabase
-          .from("groups")
-          .select(`
-            team_name, 
-            current_riddle_id, 
-            game_started, 
-            finished,
-            active,
-            player_limit,
-            paid,
-            group_members ( user_id )
-          `)
-          .eq("id", groupId)
-          .single() as { data: DatabaseGroup | null, error: any };
+        const response = await fetch("/api/group-status", { cache: "no-store" });
+        if (!response.ok || cancelled) return;
 
-        if (error) {
-          console.warn("Error fetching group:", error);
-          return;
-        }
+        const group = await response.json();
+        if (group.groupId !== groupId) return;
 
-        if (!group || cancelled) return;
-
-        console.log('🔍 WAITING: Fetched group data:', {
-          gameStarted: group.game_started,
-          currentRiddleId: group.current_riddle_id,
-          finished: group.finished,
-          active: group.active,
-          paid: group.paid
-        });
-
-        // Update state
         setTeamName(String(group.team_name || "Your Team"));
         setCurrentRiddleId(String(group.current_riddle_id || ''));
-        setMembersCount(group.group_members?.length ?? 0);
+        setMembersCount(group.member_count ?? 0);
 
-        // Check if group is no longer active, finished, or not paid
         if (group.finished) {
-          console.log('🔄 WAITING: Game finished, redirecting to completion');
           router.replace(`/adventure-complete/${groupId}`);
           return;
         }
 
-        if (!group.active) {
-          console.log('🔄 WAITING: Group not active, redirecting to locations');
+        if (!group.active || !group.paid) {
           router.replace("/locations");
           return;
         }
 
-        if (!group.paid) {
-          console.log('🔄 WAITING: Group not paid, redirecting to locations');
-          router.replace("/locations");
-          return;
-        }
-
-        // Check if game started (only use the actual game_started flag)
-        const gameStarted = Boolean(group.game_started);
-        console.log('🔍 WAITING: Setting isStarted to:', gameStarted, '(from database game_started:', group.game_started, ')');
-        setIsStarted(gameStarted);
-
-        // ENHANCED: If game started and we have a current riddle, redirect immediately
-        if (gameStarted && group.current_riddle_id && !isRedirecting) {
-          console.log('🔄 WAITING: Game already in progress, redirecting immediately to:', group.current_riddle_id);
-          setIsRedirecting(true);
-          window.location.href = `/riddle/${group.current_riddle_id}`;
-          return;
-        }
-
+        setIsStarted(Boolean(group.game_started));
       } catch (err) {
         console.warn("Error in fetchGroup:", err);
       }
     };
 
-    // Initial fetch + polling (reduce frequency to save connections)
     fetchGroup();
-    const interval = setInterval(fetchGroup, 5000); // Poll every 5 seconds instead of 2
-
-    // Enhanced realtime subscription with better debugging and error handling
-    const channel = supabase
-      .channel(`waiting-${groupId}`, {
-        config: {
-          broadcast: { self: false }, // Don't receive own broadcasts
-          presence: { key: groupId } // Use groupId as presence key
-        }
-      })
-      .on(
-        'postgres_changes' as any, // Type assertion for Supabase client
-        { 
-          event: '*', 
-          schema: 'public', 
-          table: 'groups', 
-          filter: `id=eq.${groupId}` 
-        },
-        (payload: RealtimePayload) => {
-          if (payload.errors?.length) {
-            console.error('🔴 WAITING: Real-time error:', payload.errors);
-            return;
-          }
-
-          console.log('🔄 WAITING: Real-time update received:', {
-            event: payload.eventType,
-            oldGameStarted: payload.old?.game_started,
-            newGameStarted: payload.new?.game_started,
-            oldRiddleId: payload.old?.current_riddle_id,
-            newRiddleId: payload.new?.current_riddle_id
-          });
-          
-          // Immediate check if game just started
-          if (
-            payload.eventType === 'UPDATE' && 
-            payload.new
-          ) {
-            const newGameStarted = Boolean(payload.new.game_started);
-            const oldGameStarted = Boolean(payload.old?.game_started);
-            
-            if (newGameStarted && !oldGameStarted && payload.new.current_riddle_id) {
-              console.log('🚀 WAITING: Game just started via real-time, redirecting immediately!');
-              setIsRedirecting(true);
-              window.location.href = `/riddle/${payload.new.current_riddle_id}`;
-              return;
-            }
-          }
-          
-          // Always refetch to ensure we have latest state
-          fetchGroup();
-        }
-      )
-      .subscribe((status: 'SUBSCRIBED' | 'CLOSED' | 'TIMED_OUT' | 'CHANNEL_ERROR', err?: Error) => {
-        if (err) {
-          console.error('� WAITING: Subscription error:', err);
-          return;
-        }
-        console.log('� WAITING: Real-time subscription status:', status);
-      });
+    const interval = setInterval(fetchGroup, 3000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
-      // Force close channel to prevent connection leaks
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
     };
-  }, [groupId, supabase, router, isRedirecting]);
+  }, [groupId, router]);
 
   const handleStartGame = async (): Promise<void> => {
     if (!isLeader || isStarting) return;

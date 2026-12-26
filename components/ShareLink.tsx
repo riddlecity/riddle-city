@@ -31,7 +31,7 @@ export default function ShareLink({ groupId }: { groupId: string }) {
       <button
         onClick={handleCopy}
         className={`
-          text-left min-h-[48px] px-3 py-2 rounded-lg transition-all duration-200
+          text-left whitespace-nowrap min-h-[48px] px-2 py-2 rounded-lg transition-all duration-200
           active:scale-95
           ${copied
             ? "bg-green-400/10 text-green-400"
@@ -42,7 +42,7 @@ export default function ShareLink({ groupId }: { groupId: string }) {
       >
         <div className="text-xs sm:text-xs text-white/60 mb-0.5">Invite your team</div>
         <div className="text-sm sm:text-base font-medium">
-          {copied ? "✅ Copied!" : copyError ? "❌ Failed to copy" : "📋 Copy invite link"}
+          {copied ? "✅ Copied!" : copyError ? "❌ Failed to copy" : "📋 Copy link"}
         </div>
       </button>
     </div>
