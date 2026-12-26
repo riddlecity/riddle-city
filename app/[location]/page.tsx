@@ -234,9 +234,9 @@ export default function LocationPage({ params }: Props) {
                   <div className="text-right ml-4">
                     {hasStartLabel ? (
                       <>
-                        <div className="text-xl font-bold">£9.99</div>
+                        <div className="text-xl font-bold">£5.99</div>
                         <div className={`text-xs font-normal ${textAccent}`}>
-                          per person
+                          for 2 players
                         </div>
                       </>
                     ) : (
@@ -315,7 +315,7 @@ export default function LocationPage({ params }: Props) {
           <ol className="space-y-3 text-white/70">
             <li className="flex gap-3">
               <span className="text-red-500 font-bold shrink-0">1.</span>
-              Choose your adventure above and pay per person (from £9.99).
+              Choose your adventure above: £5.99 for 2 players, plus £5.99 for each extra player.
             </li>
             <li className="flex gap-3">
               <span className="text-red-500 font-bold shrink-0">2.</span>
@@ -339,7 +339,7 @@ export default function LocationPage({ params }: Props) {
               },
               {
                 question: "How many people can play?",
-                answer: "A minimum of 2 players is required. You can bring as many friends as you like — the price is per person so it scales easily for larger groups.",
+                answer: "A minimum of 2 players is required. It's £5.99 for two players, then £5.99 for each extra player.",
               },
               {
                 question: "Is it suitable for hen parties and group events?",

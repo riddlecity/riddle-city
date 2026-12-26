@@ -23,7 +23,7 @@ const faqs: FAQItem[] = [
   },
   {
     question: "How many people can play?",
-    answer: "Most adventures require a minimum of 2 players and can accommodate larger groups. The price is per person, so bring your friends, family, or colleagues for a fun group activity!"
+    answer: "Most adventures require a minimum of 2 players and can accommodate larger groups. It's £5.99 for two players, then £5.99 for each extra player, so bring your friends, family, or colleagues!"
   },
   {
     question: "Do I need to print anything?",

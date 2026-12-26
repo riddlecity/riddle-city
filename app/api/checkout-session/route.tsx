@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { v4 as uuidv4 } from "uuid";
 import { sendInviteEmails } from "@/lib/inviteEmails";
+import { PRICE_PENCE, paidPlayers } from "@/lib/pricing";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
 
     const { data: track, error: trackError } = await supabase
       .from("tracks")
-      .select("id, location, mode, name, price_per_person, start_riddle_id")
+      .select("id, location, mode, name, start_riddle_id")
       .eq("location", location)
       .eq("mode", mode)
       .single();
@@ -251,9 +252,9 @@ export async function POST(req: Request) {
               name: `${track.name} - Team: ${displayTeamName}`,
               description: `Adventure for ${players} player${players > 1 ? "s" : ""}${isTestingMode ? " (TEST)" : ""}`,
             },
-            unit_amount: isTestingMode ? 0 : track.price_per_person, // £0.00 for testing
+            unit_amount: isTestingMode ? 0 : PRICE_PENCE,
           },
-          quantity: players,
+          quantity: paidPlayers(players),
         },
       ],
       mode: "payment",

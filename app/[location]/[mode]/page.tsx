@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import BankHolidayNote from "../../../components/BankHolidayNote";
+import { totalPrice } from "../../../lib/pricing";
 // TODO: Re-implement with new database system
 // import { getOverallTimeWarning } from "../../../lib/timeWarnings";
 import TimeWarningModal from "../../../components/TimeWarningModal";
@@ -416,10 +417,8 @@ export default function PreferencesPage() {
                   </div>
                 ) : (
                   <p className="text-white/60 text-xs">
-                    Total cost: <span className="text-white font-semibold">£{(players * 9.99).toFixed(2)}</span>
-                    {players > 2 && (
-                      <span className="text-white/50"> ({players} players × £9.99 each)</span>
-                    )}
+                    Total cost: <span className="text-white font-semibold">£{totalPrice(players)}</span>
+                    <span className="block text-white/50">£5.99 for 2 players, +£5.99 per extra player</span>
                   </p>
                 )}
               </div>
