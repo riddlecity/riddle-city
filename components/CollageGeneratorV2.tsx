@@ -200,7 +200,8 @@ export default function CollageGeneratorV2({
           {/* Off-screen live grid that gets snapshotted into collageUrl above.
               Rendered with real CSS Grid so the browser's layout engine
               handles sizing/cropping instead of hand-rolled canvas math. */}
-          <div className="overflow-hidden" style={{ height: 0 }}>
+          {/* Absolute + zero-size so the fixed-width export grid can't widen the page on phones */}
+          <div className="absolute w-0 h-0 overflow-hidden" aria-hidden="true">
             <div
               ref={collageRef}
               style={{

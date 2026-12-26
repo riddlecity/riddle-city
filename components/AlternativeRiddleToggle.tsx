@@ -21,7 +21,7 @@ export default function AlternativeRiddleToggle({
       {/* Main Riddle Text */}
       <AutoFitText
         text={riddleText}
-        className={`mb-4 px-2 transition-all duration-300 ${
+        className={`mb-4 transition-all duration-300 ${
           showingAlt ? 'opacity-0 invisible absolute top-0 left-0 right-0' : 'opacity-100 visible'
         }`}
         style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 4px 24px rgba(0,0,0,0.4)' }}
@@ -30,31 +30,19 @@ export default function AlternativeRiddleToggle({
       {/* Alternative Riddle Text */}
       <AutoFitText
         text={altRiddle}
-        className={`mb-4 px-2 transition-all duration-300 ${
+        className={`mb-4 transition-all duration-300 ${
           showingAlt ? 'opacity-100 visible' : 'opacity-0 invisible absolute top-0 left-0 right-0'
         }`}
         style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 4px 24px rgba(0,0,0,0.4)' }}
       />
 
-      {/* Toggle Button */}
-      <div className="mt-6">
-        {!showingAlt ? (
-          <button
-            onClick={() => setShowingAlt(true)}
-            className="bg-yellow-600/20 hover:bg-yellow-600/30 border border-yellow-500/50 hover:border-yellow-500/70 text-yellow-400 font-medium px-4 py-3 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl active:scale-95 text-sm sm:text-base min-h-[48px]"
-          >
-            {altMessage}
-          </button>
-        ) : (
-          <button
-            onClick={() => setShowingAlt(false)}
-            className="bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/50 hover:border-blue-500/70 text-blue-400 font-medium px-4 py-3 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl active:scale-95 text-sm sm:text-base min-h-[48px] flex items-center gap-2 mx-auto"
-          >
-            <span>←</span>
-            <span>Back to Original Riddle</span>
-          </button>
-        )}
-      </div>
+      {/* Toggle link */}
+      <button
+        onClick={() => setShowingAlt(!showingAlt)}
+        className="text-amber-300/90 hover:text-amber-200 text-sm underline underline-offset-4 decoration-amber-300/40 px-3"
+      >
+        {showingAlt ? '← Back to original riddle' : altMessage}
+      </button>
     </div>
   );
 }

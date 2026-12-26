@@ -282,7 +282,7 @@ export default async function AdventureCompletePage({ params }: Props) {
       </div>
 
       {/* Completion content */}
-      <div className="flex-1 flex flex-col items-center justify-center px-2 relative z-10 max-w-3xl mx-auto">
+      <div className="flex-1 flex flex-col items-center justify-center w-full min-w-0 px-2 relative z-10 max-w-3xl mx-auto">
         <div className="w-full text-center">
           {/* Celebration */}
           <div className="text-4xl md:text-6xl mb-3">🎉</div>

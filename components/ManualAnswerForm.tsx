@@ -108,45 +108,32 @@ export default function ManualAnswerForm({
   }
 
   return (
-    <div className="max-w-md mx-auto">
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="bg-white/5 border border-white/10 rounded-xl p-4 sm:p-5">
-          <div className="space-y-3">
-            <input
-              type="text"
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Type your answer here..."
-              className="w-full px-4 py-3 bg-white/10 border border-white/15 rounded-lg text-white text-sm placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-red-400/60 focus:border-red-400/40 focus:bg-white/15 transition-all"
-              disabled={isSubmitting}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-            />
-            
-            {error && (
-              <div className="bg-red-600/15 border border-red-500/30 rounded-lg p-2.5 animate-in slide-in-from-top-2 duration-200">
-                <p className="text-red-300 text-sm text-center font-medium">{error}</p>
-              </div>
-            )}
-            
-            <button
-              type="submit"
-              disabled={isSubmitting || !answer.trim()}
-              className="w-full min-h-[46px] bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 active:scale-[0.98] disabled:from-gray-600 disabled:to-gray-700 text-white font-semibold py-3 px-5 rounded-lg transition-all duration-200 shadow-md disabled:cursor-not-allowed text-sm"
-            >
-              {isSubmitting ? (
-                <div className="flex items-center justify-center gap-2">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  <span>Checking...</span>
-                </div>
-              ) : (
-                'Submit Answer'
-              )}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
+    <form onSubmit={handleSubmit} className="max-w-sm mx-auto">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          placeholder="Your answer"
+          aria-label="Your answer"
+          className="flex-1 min-w-0 h-12 px-5 bg-white/10 border border-white/20 rounded-full text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-500/60 focus:bg-white/15 transition-all"
+          disabled={isSubmitting}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+        />
+        <button
+          type="submit"
+          disabled={isSubmitting || !answer.trim()}
+          className="shrink-0 h-12 px-5 bg-gradient-to-r from-red-600 to-pink-600 text-white text-sm font-semibold rounded-full shadow-md disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {isSubmitting ? 'Checking…' : 'Submit'}
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-2 text-red-300 text-sm font-medium">{error}</p>
+      )}
+    </form>
   )
 }

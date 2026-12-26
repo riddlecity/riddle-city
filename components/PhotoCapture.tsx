@@ -316,7 +316,7 @@ export default function PhotoCapture({ riddleId, groupId, onPhotoTaken }: PhotoC
       )}
 
       {/* Compact floating button - bottom right */}
-      <div className="fixed bottom-12 right-4 z-40">
+      <div className="fixed bottom-6 right-4 z-40">
         {hasPhoto ? (
           <button
             onClick={handleButtonClick}
@@ -328,11 +328,10 @@ export default function PhotoCapture({ riddleId, groupId, onPhotoTaken }: PhotoC
         ) : (
           <button
             onClick={handleButtonClick}
-            className="inline-flex flex-col items-center justify-center gap-1.5 w-[110px] h-[110px] bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 active:scale-[0.98] text-white font-semibold rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl animate-pulse p-2"
+            className="inline-flex items-center justify-center gap-2 h-12 px-4 bg-neutral-800 border border-pink-500/50 active:scale-[0.98] text-white font-semibold rounded-full transition-all duration-200 shadow-lg"
           >
-            <Camera className="w-5 h-5" />
-            <span className="text-xs text-center leading-tight">Check in with a team selfie</span>
-            <span className="text-[9px] font-normal text-white/80 text-center leading-tight">For your adventure collage</span>
+            <Camera className="w-4 h-4 text-pink-400" />
+            <span className="text-sm">Team selfie</span>
           </button>
         )}
       </div>

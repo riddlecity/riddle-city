@@ -281,13 +281,11 @@ export default async function RiddlePage({ params }: Props) {
         />
       </div>
 
-      {/* Go back option (leader only, previous riddle skipped) + Game Progress
-          share one row so the go-back link doesn't eat its own vertical
-          space above the progress bar. */}
+      {/* Slim header: back (leader, after a skip) and progress */}
       {groupId && (
         <div
-          className="w-full px-4 pt-2 z-10 flex-shrink-0 flex items-center gap-3"
-          style={{ paddingTop: "max(env(safe-area-inset-top, 0.5rem), 0.5rem)" }}
+          className="w-full max-w-4xl mx-auto px-4 z-10 flex-shrink-0 flex items-center gap-3 min-h-[52px]"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           {showGoBack && <GoBackButton groupId={groupId} />}
           <div className="flex-1 min-w-0">
@@ -299,15 +297,9 @@ export default async function RiddlePage({ params }: Props) {
         </div>
       )}
 
-      {/* Main content area - riddle centered in logo.
-          min-h-0 + overflow-y-auto lets THIS area scroll internally if the
-          riddle text/hint/time-warning is too tall for the screen, while the
-          go-back button above and the skip/share bar below stay pinned in
-          view. The time warning lives inside this scrollable block (not as
-          a separate fixed bar) so a long "opens tomorrow at X" message can
-          never squeeze the riddle text out of view - it just sits above it. */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center px-4 z-10 py-2">
-        <div className="w-full min-w-0 max-w-4xl text-center">
+      {/* Scrolls on its own if tall; my-auto centres without clipping the top */}
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-2 z-10 py-2">
+        <div className="w-full min-w-0 max-w-4xl mx-auto my-auto text-center">
           {/* Time Warning for this riddle's location */}
           <RiddleTimeWarning riddleId={id} trackId={track_id} />
 
@@ -329,14 +321,14 @@ export default async function RiddlePage({ params }: Props) {
           ) : (
             <AutoFitText
               text={riddle_text}
-              className="mb-4 px-2"
+              className="mb-4"
               style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 4px 24px rgba(0,0,0,0.4)' }}
             />
           )}
 
           {/* Manual Answer Form */}
           {has_manual_answer && groupId && (
-            <div className="mt-4 mb-4">
+            <div className="mt-6">
               <ManualAnswerForm
                 riddleId={id}
                 groupId={groupId}
@@ -347,19 +339,19 @@ export default async function RiddlePage({ params }: Props) {
 
           {/* Scan QR Button for non-manual answer riddles */}
           {!has_manual_answer && groupId && (
-            <div className="mt-4 mb-4">
+            <div className="mt-6">
               <ScanQRButton />
             </div>
           )}
 
           {/* Hint section */}
           {qr_hint && (
-            <div className="mt-4">
+            <div className="mt-3">
               <details className="group">
-                <summary className="cursor-pointer text-white/60 hover:text-white/80 transition-colors duration-200 text-center text-sm sm:text-base font-medium bg-white/10 rounded-lg px-4 py-3 hover:bg-white/20 inline-block min-h-[44px] active:scale-95">
-                  💡 Need a hint? ▼
+                <summary className="cursor-pointer text-white/60 hover:text-white/80 text-sm font-medium px-4 py-3 inline-block min-h-[44px]">
+                  💡 Need a hint?
                 </summary>
-                <div className="text-white/80 text-sm sm:text-base leading-relaxed bg-black/40 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/20 mt-2 max-w-lg mx-auto animate-in slide-in-from-top-2 duration-200">
+                <div className="text-white/80 text-sm leading-relaxed bg-black/40 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/20 mt-2 max-w-lg mx-auto animate-in slide-in-from-top-2 duration-200">
                   {qr_hint}
                 </div>
               </details>

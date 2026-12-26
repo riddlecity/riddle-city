@@ -45,11 +45,12 @@ export default function GoBackButton({ groupId }: Props) {
       <button
         onClick={handleGoBack}
         disabled={isGoingBack}
-        className="flex items-center gap-2 text-white/80 hover:text-white active:scale-95 transition-all duration-200 min-h-[36px] disabled:opacity-60"
+        aria-label="Go back to previous riddle"
+        className="flex items-center gap-1.5 text-white/70 hover:text-white active:scale-95 transition-all duration-200 disabled:opacity-60"
       >
         <span aria-hidden="true" className="text-lg leading-none">←</span>
-        <span className="text-sm sm:text-base font-medium">
-          {isGoingBack ? 'Going back…' : 'Go back to previous riddle'}
+        <span className="text-sm font-medium">
+          {isGoingBack ? 'Going back…' : 'Back'}
         </span>
       </button>
       {error && (
