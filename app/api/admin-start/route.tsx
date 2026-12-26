@@ -2,6 +2,7 @@
 // Sets cookies and redirects to the admin start page (bypass flow - no Stripe needed)
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(req: Request) {
   try {
@@ -15,6 +16,24 @@ export async function GET(req: Request) {
 
     if (!groupId || !userId || !location || !mode || !firstRiddleId) {
       return NextResponse.json({ error: "Missing required params" }, { status: 400 });
+    }
+
+    // Slug check prevents an open redirect via location="/other-site.com"
+    const slug = /^[a-z0-9_-]+$/i;
+    if (!slug.test(location) || !slug.test(mode)) {
+      return NextResponse.json({ error: "Invalid params" }, { status: 400 });
+    }
+
+    const supabase = await createClient();
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("is_leader")
+      .eq("group_id", groupId)
+      .eq("user_id", userId)
+      .single();
+
+    if (!membership?.is_leader) {
+      return NextResponse.json({ error: "Not authorised" }, { status: 403 });
     }
 
     const c = await cookies();
@@ -49,7 +68,7 @@ export async function GET(req: Request) {
       path: "/",
     });
 
-    const redirectUrl = `/${location}/${mode}/start/admin?groupId=${groupId}&firstRiddleId=${firstRiddleId}&teamName=${encodeURIComponent(teamName)}`;
+    const redirectUrl = `/${location}/${mode}/start/admin?groupId=${groupId}&firstRiddleId=${encodeURIComponent(firstRiddleId)}&teamName=${encodeURIComponent(teamName)}`;
     return NextResponse.redirect(new URL(redirectUrl, req.url));
   } catch (err) {
     console.error("admin-start route error:", err);

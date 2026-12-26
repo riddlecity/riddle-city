@@ -39,9 +39,8 @@ function buildLinks(opts: {
   return { googleMapsUrl, w3wUrl };
 }
 
-export default async function StartPage({ params, searchParams }: Props) {
+export default async function StartPage({ searchParams }: Props) {
   // ---------- 0) Setup ----------
-  const awaitedParams = await params;
   const awaitedSearchParams = await searchParams;
   const supabase = await createClient();
   const cookieStore = await cookies();
@@ -78,17 +77,6 @@ export default async function StartPage({ params, searchParams }: Props) {
   const groupId = stripeSession.metadata?.group_id as string | undefined;
   const userId = stripeSession.metadata?.user_id as string | undefined;
   const teamName = (stripeSession.metadata?.team_name as string) || "";
-  const playerCount = stripeSession.metadata?.player_count as string | undefined;
-  const mLocation = stripeSession.metadata?.location as string | undefined;
-  const mMode = stripeSession.metadata?.mode as string | undefined;
-
-  // Emails
-  const teamLeaderEmail = stripeSession.customer_details?.email || "";
-  const memberEmails = stripeSession.metadata?.emails
-    ? JSON.parse(stripeSession.metadata.emails).filter(
-        (email: string) => email && email.trim()
-      )
-    : [];
 
   if (!groupId || !userId) {
     redirect("/locations");
@@ -149,7 +137,8 @@ export default async function StartPage({ params, searchParams }: Props) {
     }
   }
 
-  // ---------- 7) Reset group to a fresh start ----------
+  // ---------- 7) Activate the group on the first visit only ----------
+  let isFirstActivation = false;
   {
     const { data: trackStart } = await supabase
       .from("tracks")
@@ -163,7 +152,8 @@ export default async function StartPage({ params, searchParams }: Props) {
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 48);
     
-    const { error: updateError } = await supabase
+    // The paid=false filter stops reloads from wiping progress or extending expiry
+    const { data: activated, error: updateError } = await supabase
       .from("groups")
       .update({
         paid: true,
@@ -173,40 +163,28 @@ export default async function StartPage({ params, searchParams }: Props) {
         completed_at: null,
         expires_at: expiresAt.toISOString(), // Ensure 48-hour expiry is set
       })
-      .eq("id", groupId);
+      .eq("id", groupId)
+      .eq("paid", false)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       console.error('❌ START PAGE: Failed to update group:', updateError);
       redirect("/locations");
-    } else {
+    } else if (activated) {
+      isFirstActivation = true;
       group.current_riddle_id = startRiddleId;
-      console.log('✅ START PAGE: Group updated successfully, expires at:', expiresAt.toISOString());
+      console.log('✅ START PAGE: Group activated, expires at:', expiresAt.toISOString());
     }
   }
 
   // ---------- 8) Send emails (non‑blocking) ----------
-  if (teamLeaderEmail || memberEmails.length > 0) {
+  if (isFirstActivation) {
     try {
-      const effectiveLeaderEmail =
-        teamLeaderEmail || (memberEmails.length > 0 ? memberEmails[0] : "");
-      const remainingEmails = teamLeaderEmail
-        ? memberEmails
-        : memberEmails.slice(1);
-
       await fetch(`${baseUrl}/api/send-invites`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          groupId,
-          teamLeaderEmail: effectiveLeaderEmail,
-          teamLeaderName: "Team Leader",
-          teamName: teamName || "Adventure Team",
-          location: mLocation || awaitedParams.location,
-          mode: mMode || awaitedParams.mode,
-          players: parseInt(playerCount || "2"),
-          firstRiddleId: group.current_riddle_id,
-          memberEmails: remainingEmails,
-        }),
+        body: JSON.stringify({ sessionId: stripeSessionId }),
         cache: "no-store",
       });
     } catch (error) {

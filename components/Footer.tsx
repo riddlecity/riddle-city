@@ -18,7 +18,7 @@ export default function Footer() {
             <span className="text-neutral-700">·</span>
             <Link href="/leaderboards" className="hover:text-white transition-colors">Leaderboards</Link>
           </div>
-          <p className="text-[10px] text-neutral-600">&copy; 2025 RiddleCity. All rights reserved.</p>
+          <p className="text-[10px] text-neutral-600">&copy; {new Date().getFullYear()} RiddleCity. All rights reserved.</p>
         </div>
 
         {/* Desktop: 4-column grid */}
@@ -48,7 +48,7 @@ export default function Footer() {
         </div>
 
         <div className="hidden md:block border-t border-neutral-800 mt-2 pt-2 text-center">
-          <p className="text-neutral-600 text-xs">&copy; 2025 RiddleCity. All rights reserved.</p>
+          <p className="text-neutral-600 text-xs">&copy; {new Date().getFullYear()} RiddleCity. All rights reserved.</p>
         </div>
       </div>
     </footer>

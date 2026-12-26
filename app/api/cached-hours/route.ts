@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCachedOpeningHours } from '../../../lib/openingHoursCache';
 
 export async function POST(request: NextRequest) {
+  // Unused by the app; public access would let anyone trigger server-side fetches
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const { google_place_url, location_name, force_refresh = false } = await request.json();
     

@@ -13,6 +13,11 @@ interface GooglePlacesResponse {
 }
 
 export async function POST(request: NextRequest) {
+  // Unused by the app; public access would spend our Google API quota
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const { placeId, googleUrl, locationName } = await request.json();
     

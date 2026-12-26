@@ -32,24 +32,19 @@ function getEasterSunday(year: number): Date {
 
 // Function to get UK bank holidays for a given year
 export function getUKBankHolidays(year: number): Date[] {
-  const holidays: Date[] = [];
-  
-  // Add fixed holidays
-  fixedHolidays.forEach(holiday => {
-    let holidayDate = new Date(year, holiday.month - 1, holiday.day);
-    
-    // If Christmas/Boxing Day falls on weekend, add substitute days
-    if (holiday.month === 12) {
-      const dayOfWeek = holidayDate.getDay();
-      if (dayOfWeek === 0) { // Sunday
-        holidayDate = new Date(year, holiday.month - 1, holiday.day + 1); // Monday
-      } else if (dayOfWeek === 6) { // Saturday
-        holidayDate = new Date(year, holiday.month - 1, holiday.day + 2); // Monday
-      }
-    }
-    
-    holidays.push(holidayDate);
-  });
+  // The calendar dates always count; weekend ones also get a substitute weekday
+  const holidays: Date[] = fixedHolidays.map(
+    holiday => new Date(year, holiday.month - 1, holiday.day)
+  );
+
+  const newYearDay = new Date(year, 0, 1).getDay();
+  if (newYearDay === 6) holidays.push(new Date(year, 0, 3));
+  if (newYearDay === 0) holidays.push(new Date(year, 0, 2));
+
+  const christmasDay = new Date(year, 11, 25).getDay();
+  if (christmasDay === 5) holidays.push(new Date(year, 11, 28));
+  if (christmasDay === 6) holidays.push(new Date(year, 11, 27), new Date(year, 11, 28));
+  if (christmasDay === 0) holidays.push(new Date(year, 11, 27));
   
   // Add Easter-based holidays
   const easter = getEasterSunday(year);
@@ -73,7 +68,7 @@ export function getUKBankHolidays(year: number): Date[] {
 function getFirstMondayOfMonth(year: number, month: number): Date {
   const firstDay = new Date(year, month - 1, 1);
   const dayOfWeek = firstDay.getDay();
-  const daysToMonday = dayOfWeek === 0 ? 1 : (8 - dayOfWeek);
+  const daysToMonday = (8 - dayOfWeek) % 7;
   return new Date(year, month - 1, 1 + daysToMonday);
 }
 

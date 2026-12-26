@@ -253,7 +253,8 @@ export async function POST(req: Request) {
         team_name: displayTeamName,
         track_id: track.id,
         player_count: players.toString(),
-        emails: JSON.stringify(validEmails),
+        // One key per address: Stripe caps each metadata value at 500 characters
+        ...Object.fromEntries(validEmails.slice(0, 20).map((email, i) => [`email_${i}`, email])),
         location,
         mode,
         is_test: isTestingMode.toString(), // Track if it was a test

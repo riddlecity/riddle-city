@@ -1,9 +1,17 @@
 // app/api/send-invites/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
+import Stripe from 'stripe';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 // Email templates
-function getPaymentConfirmationEmail(teamLeaderName: string, teamName: string, location: string, mode: string, players: number, groupId: string) {
+function getPaymentConfirmationEmail(teamLeaderName: string, teamName: string, location: string, mode: string, players: number, sessionId: string) {
+  const startLink = `${process.env.NEXT_PUBLIC_BASE_URL}/${location}/${mode}/start/${sessionId}?session_id=${sessionId}&success=true`;
   const adventureType = mode === 'date' ? 'Date Day Adventure' : mode === 'pub' ? 'Pub Crawl Adventure' : 'Adventure';
   
   return {
@@ -18,14 +26,14 @@ function getPaymentConfirmationEmail(teamLeaderName: string, teamName: string, l
         <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
           <ul style="list-style: none; padding: 0;">
             <li style="margin-bottom: 8px;"><strong>🎮 Adventure:</strong> ${adventureType}</li>
-            <li style="margin-bottom: 8px;"><strong>👥 Team:</strong> ${teamName}</li>
+            <li style="margin-bottom: 8px;"><strong>👥 Team:</strong> ${escapeHtml(teamName)}</li>
             <li style="margin-bottom: 8px;"><strong>📍 Location:</strong> ${location.charAt(0).toUpperCase() + location.slice(1)}</li>
             <li style="margin-bottom: 8px;"><strong>🎟️ Players:</strong> ${players} people</li>
           </ul>
         </div>
         
         <div style="text-align: center; margin-bottom: 25px;">
-          <a href="${process.env.NEXT_PUBLIC_BASE_URL}/${location}/${mode}/start/${groupId}?session_id=email&success=true" 
+          <a href="${startLink}" 
              style="display: inline-block; background: #dc2626; color: white; padding: 15px 30px; text-decoration: none; border-radius: 8px; font-weight: bold;">
             🎮 Start Your Adventure
           </a>
@@ -53,7 +61,7 @@ Your payment has been confirmed and your Riddle City adventure is ready to begin
 📍 Location: ${location.charAt(0).toUpperCase() + location.slice(1)}
 🎟️ Players: ${players} people
 
-Start your adventure: ${process.env.NEXT_PUBLIC_BASE_URL}/${location}/${mode}/start/${groupId}
+Start your adventure: ${startLink}
 
 Ready to unlock ${location.charAt(0).toUpperCase() + location.slice(1)}'s mysteries?
 
@@ -79,10 +87,10 @@ function getTeamInviteEmail(teamLeaderName: string, teamName: string, location: 
         </div>
         
         <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
-          <p style="margin-top: 0;"><strong>${teamLeaderName}</strong> has invited you to join their team for a Riddle City adventure!</p>
+          <p style="margin-top: 0;"><strong>${escapeHtml(teamLeaderName)}</strong> has invited you to join their team for a Riddle City adventure!</p>
           <ul style="list-style: none; padding: 0;">
             <li style="margin-bottom: 8px;"><strong>🎮 Adventure:</strong> ${adventureType}</li>
-            <li style="margin-bottom: 8px;"><strong>👥 Team:</strong> ${teamName}</li>
+            <li style="margin-bottom: 8px;"><strong>👥 Team:</strong> ${escapeHtml(teamName)}</li>
             <li style="margin-bottom: 8px;"><strong>📍 Location:</strong> ${location.charAt(0).toUpperCase() + location.slice(1)}</li>
           </ul>
         </div>
@@ -135,23 +143,28 @@ Cyril @ Riddle City
 
 export async function POST(request: NextRequest) {
   try {
-    const { 
-      groupId, 
-      teamLeaderEmail, 
-      teamLeaderName, 
-      teamName, 
-      location, 
-      mode, 
-      players, 
-      firstRiddleId, 
-      memberEmails 
-    } = await request.json();
+    const { sessionId } = await request.json();
+    if (typeof sessionId !== 'string' || !sessionId) {
+      return NextResponse.json({ error: 'Missing sessionId' }, { status: 400 });
+    }
 
-    // Validate required fields
-    if (!groupId || !teamLeaderEmail || !teamName || !location || !mode || !firstRiddleId) {
-      return NextResponse.json({ 
-        error: 'Missing required fields' 
-      }, { status: 400 });
+    // Recipients and content come only from a paid Stripe session, never from the caller
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.payment_status !== 'paid') {
+      return NextResponse.json({ error: 'Payment not completed' }, { status: 403 });
+    }
+
+    const md = session.metadata || {};
+    const { group_id: groupId, location, mode } = md;
+    const teamName = md.team_name || 'Adventure Team';
+    const players = parseInt(md.player_count || '2', 10);
+    const memberEmails = Object.entries(md)
+      .filter(([key]) => key.startsWith('email_'))
+      .map(([, email]) => email);
+    const teamLeaderEmail = session.customer_details?.email || memberEmails[0];
+
+    if (!groupId || !location || !mode || !teamLeaderEmail) {
+      return NextResponse.json({ error: 'Missing required metadata' }, { status: 400 });
     }
 
     // Create transporter
@@ -171,12 +184,12 @@ export async function POST(request: NextRequest) {
     // Send payment confirmation to team leader
     try {
       const confirmationEmail = getPaymentConfirmationEmail(
-        teamLeaderName || 'Team Leader',
+        'Team Leader',
         teamName,
         location,
         mode,
         players,
-        groupId
+        sessionId
       );
 
       await transporter.sendMail({
@@ -199,35 +212,33 @@ export async function POST(request: NextRequest) {
     }
 
     // Send invites to team members
-    if (memberEmails && Array.isArray(memberEmails)) {
-      for (const email of memberEmails) {
-        if (email && email.trim() && email !== teamLeaderEmail) {
-          try {
-            const inviteEmail = getTeamInviteEmail(
-              teamLeaderName || 'Your friend',
-              teamName,
-              location,
-              mode,
-              groupId
-            );
+    for (const email of memberEmails) {
+      if (email && email.trim() && email !== teamLeaderEmail) {
+        try {
+          const inviteEmail = getTeamInviteEmail(
+            'Your friend',
+            teamName,
+            location,
+            mode,
+            groupId
+          );
 
-            await transporter.sendMail({
-              from: `"Cyril @ Riddle City" <${process.env.SMTP_USER}>`,
-              to: email.trim(),
-              subject: inviteEmail.subject,
-              text: inviteEmail.text,
-              html: inviteEmail.html,
-            });
+          await transporter.sendMail({
+            from: `"Cyril @ Riddle City" <${process.env.SMTP_USER}>`,
+            to: email.trim(),
+            subject: inviteEmail.subject,
+            text: inviteEmail.text,
+            html: inviteEmail.html,
+          });
 
-            emailsSent.push({ email: email.trim(), type: 'invite' });
-          } catch (error) {
-            console.error(`Failed to send invite to ${email}:`, error);
-            emailsFailsed.push({ 
-              email: email.trim(), 
-              type: 'invite', 
-              error: error instanceof Error ? error.message : 'Unknown error' 
-            });
-          }
+          emailsSent.push({ email: email.trim(), type: 'invite' });
+        } catch (error) {
+          console.error(`Failed to send invite to ${email}:`, error);
+          emailsFailsed.push({ 
+            email: email.trim(), 
+            type: 'invite', 
+            error: error instanceof Error ? error.message : 'Unknown error' 
+          });
         }
       }
     }
@@ -235,11 +246,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       emailsSent: emailsSent.length,
-      emailsFailed: emailsFailsed.length,
-      details: {
-        sent: emailsSent,
-        failed: emailsFailsed
-      }
+      emailsFailed: emailsFailsed.length
     });
 
   } catch (error) {
