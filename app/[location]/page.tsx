@@ -92,7 +92,7 @@ export default function LocationPage({ params }: Props) {
       const response = await fetch(`/api/track-warnings?trackId=${trackId}`);
       if (response.ok) {
         const timeWarning = await response.json();
-        if (timeWarning.shouldWarn || timeWarning.schedule?.length) {
+        if (timeWarning.shouldWarn) {
           setSelectedMode(mode);
           setTimeWarningData(timeWarning);
           setShowTimeWarning(true);

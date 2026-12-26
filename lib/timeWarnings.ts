@@ -289,7 +289,6 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
   closingSoonDetails: Array<{ riddleNumber: string; closingTime: string; hoursLeft?: number }>;
   closedDetails: Array<{ riddleNumber: string; hoursUntilOpen?: number; opensAt?: string; closedToday?: boolean }>;
   openingSoonDetails: Array<{ riddleNumber: string; opensAt: string; hoursUntilOpen?: number }>;
-  schedule?: Array<{ riddleNumber: string; hours: string }>;
 }> {
   try {
     // Check if it's a bank holiday first
@@ -312,17 +311,6 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
         openingSoonDetails: []
       };
     }
-
-    const today = (['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const)[getUKTime().getDay()];
-    const schedule = riddles
-      .filter((riddle) => riddle.opening_hours)
-      .map((riddle) => {
-        const hours = (riddle.opening_hours as DatabaseOpeningHours)[today];
-        return {
-          riddleNumber: `${riddle.order_index}`,
-          hours: hours ? `${formatTime(hours.open)} – ${formatTime(hours.close)}` : 'Closed today',
-        };
-      });
 
     const warnings = [];
     const closingSoonDetails = [];
@@ -403,13 +391,11 @@ export async function checkMultipleLocationHours(trackId: string): Promise<{
         severity,
         closingSoonDetails,
         closedDetails,
-        openingSoonDetails,
-        schedule
+        openingSoonDetails
       };
     }
 
     return {
-      schedule,
       shouldWarn: false,
       closedCount: 0,
       closingSoonCount: 0,
